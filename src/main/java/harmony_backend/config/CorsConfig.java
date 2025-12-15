@@ -1,4 +1,4 @@
-package com.harmony.config;
+package harmony_backend.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;

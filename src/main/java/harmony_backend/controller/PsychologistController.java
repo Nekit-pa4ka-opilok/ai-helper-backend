@@ -1,7 +1,7 @@
-package com.harmony.controller;
+package harmony_backend.controller;
 
-import com.harmony.entity.Psychologist;
-import com.harmony.repository.PsychologistRepository;
+import harmony_backend.entity.Psychologist;
+import harmony_backend.repository.PsychologistRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 

@@ -1,6 +1,6 @@
-package com.harmony.dto;
+package harmony_backend.dto;
 
-import com.harmony.entity.Client;
+import harmony_backend.entity.Client;
 import lombok.Data;
 import java.time.LocalDateTime;
 
@@ -15,6 +15,7 @@ public class ClientDTO {
     private LocalDateTime createdAt;
     private Client.ClientStatus status;
     private Long psychologistId;
+    private String password;
     
     public ClientDTO(Client client) {
         this.id = client.getId();
@@ -25,6 +26,8 @@ public class ClientDTO {
         this.phone = client.getPhone();
         this.createdAt = client.getCreatedAt();
         this.status = client.getStatus();
+        this.password = client.getPassword();
+        
         this.psychologistId = client.getPsychologist() != null ? client.getPsychologist().getId() : null;
     }
 }

@@ -1,7 +1,7 @@
-package com.harmony.controller;
+package harmony_backend.controller;
 
-import com.harmony.entity.Appointment;
-import com.harmony.repository.AppointmentRepository;
+import harmony_backend.entity.Appointment;
+import harmony_backend.repository.AppointmentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 

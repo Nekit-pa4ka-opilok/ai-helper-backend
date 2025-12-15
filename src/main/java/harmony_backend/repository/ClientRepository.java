@@ -1,6 +1,6 @@
-package com.harmony.repository;
+package harmony_backend.repository;
 
-import com.harmony.entity.Client;
+import harmony_backend.entity.Client;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

@@ -1,7 +1,7 @@
-package com.harmony.controller;
+package harmony_backend.controller;
 
-import com.harmony.entity.ChatMessage;
-import com.harmony.repository.ChatMessageRepository;
+import harmony_backend.entity.ChatMessage;
+import harmony_backend.repository.ChatMessageRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 

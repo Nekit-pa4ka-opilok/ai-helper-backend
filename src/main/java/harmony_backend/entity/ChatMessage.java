@@ -1,4 +1,4 @@
-package com.harmony.entity;
+package harmony_backend.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
