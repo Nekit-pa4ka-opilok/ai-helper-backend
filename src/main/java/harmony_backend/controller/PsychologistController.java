@@ -6,32 +6,27 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/psychologists")
 @CrossOrigin(origins = "http://localhost:3000")
 public class PsychologistController {
-    
+
     @Autowired
     private PsychologistRepository psychologistRepository;
-    
+
     @GetMapping
     public List<Psychologist> getAllPsychologists() {
-        return psychologistRepository.findAll();
+        // Исключаем админа из списка
+        return psychologistRepository.findAll().stream()
+            .filter(p -> !p.getEmail().equals("admin@harmony.local"))
+            .filter(p -> !"Администратор системы".equals(p.getSpecialty()))
+            .collect(Collectors.toList());
     }
-    
+
     @GetMapping("/{id}")
     public Psychologist getPsychologistById(@PathVariable Long id) {
         return psychologistRepository.findById(id).orElse(null);
-    }
-    
-    @GetMapping("/search")
-    public List<Psychologist> searchPsychologists(@RequestParam String query) {
-        return psychologistRepository.findByFirstNameContainingIgnoreCaseOrLastNameContainingIgnoreCase(query, query);
-    }
-    
-    @GetMapping("/specialty/{specialty}")
-    public List<Psychologist> getPsychologistsBySpecialty(@PathVariable String specialty) {
-        return psychologistRepository.findBySpecialtyContainingIgnoreCase(specialty);
     }
 }
