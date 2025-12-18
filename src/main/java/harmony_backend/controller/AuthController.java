@@ -21,7 +21,7 @@ public class AuthController {
     @Autowired
     private PsychologistRepository psychologistRepository;
 
-    // ---------- LOGIN ----------
+    //   LOGIN  
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         // Проверка клиента
@@ -48,7 +48,7 @@ public class AuthController {
         return ResponseEntity.status(401).body("Invalid credentials");
     }
 
-    // ---------- REGISTER ----------
+    //   REGISTER  
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
         // Проверка на существующий email
@@ -57,12 +57,36 @@ public class AuthController {
             return ResponseEntity.status(400).body("Email already exists");
         }
 
-        if ("PSYCHOLOGIST".equals(request.getUserType())) {
-            // Проверка админ-ключа
+        // Регистрация АДМИНА (требует ключ)
+        if ("ADMIN".equals(request.getUserType())) {
             if (!"SECRET_ADMIN_KEY_2024".equals(request.getAdminKey())) {
                 return ResponseEntity.status(403).body("Invalid admin key");
             }
 
+            Psychologist psychologist = new Psychologist();
+            psychologist.setFirstName(request.getFirstName());
+            psychologist.setLastName(request.getLastName());
+            psychologist.setMiddleName(request.getMiddleName());
+            psychologist.setEmail(request.getEmail());
+            psychologist.setPassword(request.getPassword());
+            psychologist.setPhone(request.getPhone());
+            psychologist.setSpecialty("Администратор системы");
+            psychologist.setExperience("0 лет");
+            psychologist.setRating(0.0);
+            psychologist.setReviewCount(0);
+            psychologist.setDescription("Описание не заполнено");
+
+            psychologistRepository.save(psychologist);
+
+            return ResponseEntity.ok(new LoginResponse(
+                psychologist.getId(),
+                psychologist.getEmail(),
+                "ADMIN"
+            ));
+        }
+        
+        // Регистрация ПСИХОЛОГА 
+        else if ("PSYCHOLOGIST".equals(request.getUserType())) {
             Psychologist psychologist = new Psychologist();
             psychologist.setFirstName(request.getFirstName());
             psychologist.setLastName(request.getLastName());
@@ -83,7 +107,10 @@ public class AuthController {
                 psychologist.getEmail(),
                 "PSYCHOLOGIST"
             ));
-        } else {
+        }
+        
+        // Регистрация КЛИЕНТА
+        else {
             Client client = new Client();
             client.setFirstName(request.getFirstName());
             client.setLastName(request.getLastName());
@@ -102,7 +129,7 @@ public class AuthController {
         }
     }
 
-    // ---------- ADMIN: DELETE CLIENT ----------
+    //   ADMIN: DELETE CLIENT  
     @DeleteMapping("/clients/{id}")
     public ResponseEntity<?> deleteClient(@PathVariable Long id) {
         if (!clientRepository.existsById(id)) {
@@ -112,7 +139,7 @@ public class AuthController {
         return ResponseEntity.ok("Client deleted successfully");
     }
 
-    // ---------- ADMIN: DELETE PSYCHOLOGIST ----------
+    //   ADMIN: DELETE PSYCHOLOGIST  
     @DeleteMapping("/psychologists/{id}")
     public ResponseEntity<?> deletePsychologist(@PathVariable Long id) {
         Optional<Psychologist> psychologist = psychologistRepository.findById(id);
@@ -126,7 +153,7 @@ public class AuthController {
         return ResponseEntity.ok("Psychologist deleted successfully");
     }
 
-    // ---------- DTO CLASSES ----------
+    //   DTO CLASSES  
     static class LoginRequest {
         private String email;
         private String password;

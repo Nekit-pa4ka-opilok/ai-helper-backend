@@ -27,6 +27,10 @@ public class Psychologist extends User {
 
     private String education;
 
+    @Lob
+    @Column(columnDefinition = "TEXT")
+    private String photo;
+
     @OneToMany(mappedBy = "psychologist")
     @JsonIgnore
     private Set<Review> reviews;

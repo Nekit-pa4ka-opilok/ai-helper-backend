@@ -67,6 +67,42 @@ public class PsychologistController {
         return response;
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updatePsychologist(@PathVariable Long id, @RequestBody Map<String, Object> updates) {
+        Psychologist psychologist = psychologistRepository.findById(id).orElse(null);
+        if (psychologist == null) {
+            return ResponseEntity.status(404).body("Психолог не найден");
+        }
+
+        if (updates.containsKey("firstName")) {
+            psychologist.setFirstName((String) updates.get("firstName"));
+        }
+        if (updates.containsKey("lastName")) {
+            psychologist.setLastName((String) updates.get("lastName"));
+        }
+        if (updates.containsKey("middleName")) {
+            psychologist.setMiddleName((String) updates.get("middleName"));
+        }
+        if (updates.containsKey("specialty")) {
+            psychologist.setSpecialty((String) updates.get("specialty"));
+        }
+        if (updates.containsKey("experience")) {
+            psychologist.setExperience((String) updates.get("experience"));
+        }
+        if (updates.containsKey("education")) {
+            psychologist.setEducation((String) updates.get("education"));
+        }
+        if (updates.containsKey("description")) {
+            psychologist.setDescription((String) updates.get("description"));
+        }
+        if (updates.containsKey("photo")) {
+            psychologist.setPhoto((String) updates.get("photo"));
+        }
+
+        psychologistRepository.save(psychologist);
+        return ResponseEntity.ok(psychologist);
+    }
+
     @PostMapping("/{psychologistId}/reviews")
     public ResponseEntity<?> addReview(
             @PathVariable Long psychologistId,
