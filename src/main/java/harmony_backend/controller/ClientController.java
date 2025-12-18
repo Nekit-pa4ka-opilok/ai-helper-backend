@@ -1,11 +1,19 @@
 package harmony_backend.controller;
 
 import harmony_backend.entity.Client;
+import harmony_backend.entity.DailyReport;
+import harmony_backend.entity.Psychologist;
 import harmony_backend.repository.ClientRepository;
+import harmony_backend.repository.DailyReportRepository;
+import harmony_backend.repository.PsychologistRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/clients")
@@ -15,13 +23,208 @@ public class ClientController {
     @Autowired
     private ClientRepository clientRepository;
 
+    @Autowired
+    private DailyReportRepository dailyReportRepository;
+
+    @Autowired
+    private PsychologistRepository psychologistRepository;
+
     @GetMapping
-    public List<Client> getAllClients() {
-        return clientRepository.findAll();
+    public ResponseEntity<?> getAllClients() {
+        try {
+            List<Client> clients = clientRepository.findAll();
+            return ResponseEntity.ok(clients);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error fetching clients: " + e.getMessage());
+        }
     }
 
     @GetMapping("/{id}")
-    public Client getClientById(@PathVariable Long id) {
-        return clientRepository.findById(id).orElse(null);
+    public ResponseEntity<?> getClientById(@PathVariable Long id) {
+        try {
+            Client client = clientRepository.findById(id).orElse(null);
+            if (client == null) {
+                return ResponseEntity.status(404).body("Client not found");
+            }
+            return ResponseEntity.ok(client);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error fetching client: " + e.getMessage());
+        }
+    }
+
+    @GetMapping("/{id}/profile")
+    public ResponseEntity<?> getClientProfile(@PathVariable Long id) {
+        try {
+            Client client = clientRepository.findById(id).orElse(null);
+            if (client == null) {
+                return ResponseEntity.status(404).body("Client not found");
+            }
+
+            Map<String, Object> response = new HashMap<>();
+            
+            // Создаем DTO для клиента
+            Map<String, Object> clientData = new HashMap<>();
+            clientData.put("id", client.getId());
+            clientData.put("email", client.getEmail());
+            clientData.put("firstName", client.getFirstName());
+            clientData.put("lastName", client.getLastName());
+            clientData.put("middleName", client.getMiddleName());
+            clientData.put("phone", client.getPhone());
+            clientData.put("status", client.getStatus() != null ? client.getStatus().toString() : "STABLE");
+            clientData.put("createdAt", client.getCreatedAt());
+            
+            response.put("client", clientData);
+            
+            // Получаем отчеты
+            List<DailyReport> reports = dailyReportRepository.findByClientIdOrderByCreatedAtDesc(id);
+            response.put("reports", reports.stream().map(report -> {
+                Map<String, Object> reportData = new HashMap<>();
+                reportData.put("id", report.getId());
+                reportData.put("content", report.getContent());
+                reportData.put("moodRating", report.getMoodRating());
+                reportData.put("createdAt", report.getCreatedAt());
+                return reportData;
+            }).collect(Collectors.toList()));
+
+            // Добавляем информацию о психологе, если он назначен
+            try {
+                Psychologist psychologist = client.getPsychologist();
+                if (psychologist != null) {
+                    Map<String, Object> psychologistData = new HashMap<>();
+                    psychologistData.put("id", psychologist.getId());
+                    psychologistData.put("firstName", psychologist.getFirstName());
+                    psychologistData.put("lastName", psychologist.getLastName());
+                    psychologistData.put("middleName", psychologist.getMiddleName());
+                    psychologistData.put("specialty", psychologist.getSpecialty());
+                    psychologistData.put("experience", psychologist.getExperience());
+                    psychologistData.put("photo", psychologist.getPhoto());
+                    response.put("psychologist", psychologistData);
+                } else {
+                    response.put("psychologist", null);
+                }
+            } catch (Exception e) {
+                // Если не удалось загрузить психолога, просто возвращаем null
+                response.put("psychologist", null);
+            }
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error loading profile: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/{clientId}/reports")
+    public ResponseEntity<?> addDailyReport(@PathVariable Long clientId, @RequestBody ReportRequest request) {
+        try {
+            Client client = clientRepository.findById(clientId).orElse(null);
+            if (client == null) {
+                return ResponseEntity.status(404).body("Client not found");
+            }
+
+            DailyReport report = new DailyReport();
+            report.setClient(client);
+            report.setContent(request.getContent());
+            report.setMoodRating(request.getMoodRating());
+            dailyReportRepository.save(report);
+
+            Map<String, Object> reportData = new HashMap<>();
+            reportData.put("id", report.getId());
+            reportData.put("content", report.getContent());
+            reportData.put("moodRating", report.getMoodRating());
+            reportData.put("createdAt", report.getCreatedAt());
+
+            return ResponseEntity.ok(reportData);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error adding report: " + e.getMessage());
+        }
+    }
+
+    @DeleteMapping("/reports/{reportId}")
+    public ResponseEntity<?> deleteReport(@PathVariable Long reportId) {
+        try {
+            if (!dailyReportRepository.existsById(reportId)) {
+                return ResponseEntity.status(404).body("Report not found");
+            }
+            dailyReportRepository.deleteById(reportId);
+            return ResponseEntity.ok("Report deleted successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error deleting report: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/{clientId}/assign-psychologist/{psychologistId}")
+    public ResponseEntity<?> assignPsychologist(@PathVariable Long clientId, @PathVariable Long psychologistId) {
+        try {
+            Client client = clientRepository.findById(clientId).orElse(null);
+            if (client == null) {
+                return ResponseEntity.status(404).body("Client not found");
+            }
+
+            Psychologist psychologist = psychologistRepository.findById(psychologistId).orElse(null);
+            if (psychologist == null) {
+                return ResponseEntity.status(404).body("Psychologist not found");
+            }
+
+            client.setPsychologist(psychologist);
+            clientRepository.save(client);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "Psychologist assigned successfully");
+            
+            Map<String, Object> psychologistData = new HashMap<>();
+            psychologistData.put("id", psychologist.getId());
+            psychologistData.put("firstName", psychologist.getFirstName());
+            psychologistData.put("lastName", psychologist.getLastName());
+            psychologistData.put("middleName", psychologist.getMiddleName());
+            psychologistData.put("specialty", psychologist.getSpecialty());
+            psychologistData.put("experience", psychologist.getExperience());
+            psychologistData.put("education", psychologist.getEducation());
+            psychologistData.put("photo", psychologist.getPhoto());
+            
+            response.put("psychologist", psychologistData);
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error assigning psychologist: " + e.getMessage());
+        }
+    }
+
+    @DeleteMapping("/{clientId}/remove-psychologist")
+    public ResponseEntity<?> removePsychologist(@PathVariable Long clientId) {
+        try {
+            Client client = clientRepository.findById(clientId).orElse(null);
+            if (client == null) {
+                return ResponseEntity.status(404).body("Client not found");
+            }
+
+            if (client.getPsychologist() == null) {
+                return ResponseEntity.status(400).body("Client has no assigned psychologist");
+            }
+
+            client.setPsychologist(null);
+            clientRepository.save(client);
+
+            return ResponseEntity.ok("Psychologist removed successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error removing psychologist: " + e.getMessage());
+        }
+    }
+
+    static class ReportRequest {
+        private String content;
+        private Integer moodRating;
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+
+        public Integer getMoodRating() { return moodRating; }
+        public void setMoodRating(Integer moodRating) { this.moodRating = moodRating; }
     }
 }
