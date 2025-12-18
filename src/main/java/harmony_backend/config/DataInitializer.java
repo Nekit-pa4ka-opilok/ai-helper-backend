@@ -1,5 +1,4 @@
 package harmony_backend.config;
-// package 
 
 import harmony_backend.entity.Psychologist;
 import harmony_backend.repository.PsychologistRepository;
@@ -17,16 +16,13 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        // если в базе уже есть хотя бы один психолог - ничего не делаем
         if (psychologistRepository.count() > 0) {
-            System.out.println("Data already exists. Skipping initialization.");
             return;
         }
 
-        // создаём только одного администратора‑психолога
         Psychologist admin = new Psychologist();
         admin.setEmail("admin@harmony.local");
-        admin.setPassword("admin123"); // временный пароль
+        admin.setPassword("admin123");
         admin.setFirstName("Админ");
         admin.setLastName("Системы");
         admin.setMiddleName("");
@@ -39,7 +35,6 @@ public class DataInitializer implements CommandLineRunner {
         admin.setReviewCount(0);
 
         psychologistRepository.save(admin);
-
-        System.out.println("Admin user initialized successfully!");
+        System.out.println("Base admin created");
     }
 }
