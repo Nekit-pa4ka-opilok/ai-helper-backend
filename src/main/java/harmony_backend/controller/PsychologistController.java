@@ -1,12 +1,16 @@
 package harmony_backend.controller;
 
+import harmony_backend.entity.Client;
 import harmony_backend.entity.Psychologist;
 import harmony_backend.entity.Review;
+import harmony_backend.repository.ClientRepository;
 import harmony_backend.repository.PsychologistRepository;
 import harmony_backend.repository.ReviewRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +26,9 @@ public class PsychologistController {
 
     @Autowired
     private ReviewRepository reviewRepository;
+
+    @Autowired
+    private ClientRepository clientRepository;
 
     @GetMapping
     public List<Psychologist> getAllPsychologists() {
@@ -58,5 +65,80 @@ public class PsychologistController {
         }).collect(Collectors.toList()));
 
         return response;
+    }
+
+    @PostMapping("/{psychologistId}/reviews")
+    public ResponseEntity<?> addReview(
+            @PathVariable Long psychologistId,
+            @RequestBody ReviewRequest request) {
+
+        Psychologist psychologist = psychologistRepository.findById(psychologistId).orElse(null);
+        if (psychologist == null) {
+            return ResponseEntity.status(404).body("Психолог не найден");
+        }
+
+        Client client = clientRepository.findById(request.getClientId()).orElse(null);
+        if (client == null) {
+            return ResponseEntity.status(404).body("Клиент не найден");
+        }
+
+        Review review = new Review();
+        review.setPsychologist(psychologist);
+        review.setClient(client);
+        review.setRating(request.getRating());
+        review.setComment(request.getComment());
+        review.setCreatedAt(LocalDateTime.now());
+
+        reviewRepository.save(review);
+
+        // Обновляем рейтинг психолога
+        List<Review> allReviews = reviewRepository.findByPsychologistIdOrderByCreatedAtDesc(psychologistId);
+        double avgRating = allReviews.stream()
+                .mapToInt(Review::getRating)
+                .average()
+                .orElse(0.0);
+        
+        psychologist.setRating(avgRating);
+        psychologist.setReviewCount(allReviews.size());
+        psychologistRepository.save(psychologist);
+
+        return ResponseEntity.ok(review);
+    }
+
+    @DeleteMapping("/reviews/{reviewId}")
+    public ResponseEntity<?> deleteReview(@PathVariable Long reviewId) {
+        Review review = reviewRepository.findById(reviewId).orElse(null);
+        if (review == null) {
+            return ResponseEntity.status(404).body("Отзыв не найден");
+        }
+
+        Psychologist psychologist = review.getPsychologist();
+        reviewRepository.deleteById(reviewId);
+
+        // Пересчитываем рейтинг
+        List<Review> remainingReviews = reviewRepository.findByPsychologistIdOrderByCreatedAtDesc(psychologist.getId());
+        double avgRating = remainingReviews.stream()
+                .mapToInt(Review::getRating)
+                .average()
+                .orElse(0.0);
+        
+        psychologist.setRating(avgRating);
+        psychologist.setReviewCount(remainingReviews.size());
+        psychologistRepository.save(psychologist);
+
+        return ResponseEntity.ok("Отзыв удален");
+    }
+
+    static class ReviewRequest {
+        private Long clientId;
+        private Integer rating;
+        private String comment;
+
+        public Long getClientId() { return clientId; }
+        public void setClientId(Long clientId) { this.clientId = clientId; }
+        public Integer getRating() { return rating; }
+        public void setRating(Integer rating) { this.rating = rating; }
+        public String getComment() { return comment; }
+        public void setComment(String comment) { this.comment = comment; }
     }
 }
