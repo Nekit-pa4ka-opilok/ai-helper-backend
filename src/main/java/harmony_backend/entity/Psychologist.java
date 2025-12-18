@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+
 import java.util.Set;
 
 @Data
@@ -27,7 +28,6 @@ public class Psychologist extends User {
 
     private String education;
 
-    @Lob
     @Column(columnDefinition = "TEXT")
     private String photo;
 

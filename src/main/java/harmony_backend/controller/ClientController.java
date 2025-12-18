@@ -100,12 +100,14 @@ public class ClientController {
                     psychologistData.put("specialty", psychologist.getSpecialty());
                     psychologistData.put("experience", psychologist.getExperience());
                     psychologistData.put("photo", psychologist.getPhoto());
+                    psychologistData.put("rating", psychologist.getRating());
+                    psychologistData.put("education", psychologist.getEducation());
+                    psychologistData.put("description", psychologist.getDescription());
                     response.put("psychologist", psychologistData);
                 } else {
                     response.put("psychologist", null);
                 }
             } catch (Exception e) {
-                // Если не удалось загрузить психолога, просто возвращаем null
                 response.put("psychologist", null);
             }
 
@@ -157,6 +159,7 @@ public class ClientController {
         }
     }
 
+    // ✅ Обновленный метод с проверками
     @PostMapping("/{clientId}/assign-psychologist/{psychologistId}")
     public ResponseEntity<?> assignPsychologist(@PathVariable Long clientId, @PathVariable Long psychologistId) {
         try {
@@ -170,11 +173,20 @@ public class ClientController {
                 return ResponseEntity.status(404).body("Psychologist not found");
             }
 
+            // ✅ Если у клиента уже есть психолог - заменяем
+            Psychologist previousPsychologist = client.getPsychologist();
             client.setPsychologist(psychologist);
             clientRepository.save(client);
 
             Map<String, Object> response = new HashMap<>();
-            response.put("message", "Psychologist assigned successfully");
+            
+            if (previousPsychologist != null) {
+                response.put("message", "Психолог успешно заменен");
+                response.put("replaced", true);
+            } else {
+                response.put("message", "Вы успешно записались к психологу");
+                response.put("replaced", false);
+            }
             
             Map<String, Object> psychologistData = new HashMap<>();
             psychologistData.put("id", psychologist.getId());
@@ -185,6 +197,7 @@ public class ClientController {
             psychologistData.put("experience", psychologist.getExperience());
             psychologistData.put("education", psychologist.getEducation());
             psychologistData.put("photo", psychologist.getPhoto());
+            psychologistData.put("rating", psychologist.getRating());
             
             response.put("psychologist", psychologistData);
             
@@ -204,13 +217,13 @@ public class ClientController {
             }
 
             if (client.getPsychologist() == null) {
-                return ResponseEntity.status(400).body("Client has no assigned psychologist");
+                return ResponseEntity.status(400).body("У клиента нет назначенного психолога");
             }
 
             client.setPsychologist(null);
             clientRepository.save(client);
 
-            return ResponseEntity.ok("Psychologist removed successfully");
+            return ResponseEntity.ok("Психолог успешно удален");
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(500).body("Error removing psychologist: " + e.getMessage());
