@@ -3,9 +3,11 @@ package harmony_backend.controller;
 import harmony_backend.entity.Client;
 import harmony_backend.entity.DailyReport;
 import harmony_backend.entity.Psychologist;
+import harmony_backend.entity.ChatDialog;
 import harmony_backend.repository.ClientRepository;
 import harmony_backend.repository.DailyReportRepository;
 import harmony_backend.repository.PsychologistRepository;
+import harmony_backend.repository.ChatDialogRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -28,6 +30,9 @@ public class ClientController {
 
     @Autowired
     private PsychologistRepository psychologistRepository;
+
+    @Autowired
+    private ChatDialogRepository chatDialogRepository;
 
     @GetMapping
     public ResponseEntity<?> getAllClients() {
@@ -63,8 +68,7 @@ public class ClientController {
             }
 
             Map<String, Object> response = new HashMap<>();
-            
-            // Создаем DTO для клиента
+
             Map<String, Object> clientData = new HashMap<>();
             clientData.put("id", client.getId());
             clientData.put("email", client.getEmail());
@@ -74,10 +78,9 @@ public class ClientController {
             clientData.put("phone", client.getPhone());
             clientData.put("status", client.getStatus() != null ? client.getStatus().toString() : "STABLE");
             clientData.put("createdAt", client.getCreatedAt());
-            
+
             response.put("client", clientData);
-            
-            // Получаем отчеты
+
             List<DailyReport> reports = dailyReportRepository.findByClientIdOrderByCreatedAtDesc(id);
             response.put("reports", reports.stream().map(report -> {
                 Map<String, Object> reportData = new HashMap<>();
@@ -88,7 +91,6 @@ public class ClientController {
                 return reportData;
             }).collect(Collectors.toList()));
 
-            // Добавляем информацию о психологе, если он назначен
             try {
                 Psychologist psychologist = client.getPsychologist();
                 if (psychologist != null) {
@@ -108,6 +110,7 @@ public class ClientController {
                     response.put("psychologist", null);
                 }
             } catch (Exception e) {
+                System.err.println("Error loading psychologist: " + e.getMessage());
                 response.put("psychologist", null);
             }
 
@@ -159,7 +162,6 @@ public class ClientController {
         }
     }
 
-    // ✅ Обновленный метод с проверками
     @PostMapping("/{clientId}/assign-psychologist/{psychologistId}")
     public ResponseEntity<?> assignPsychologist(@PathVariable Long clientId, @PathVariable Long psychologistId) {
         try {
@@ -173,21 +175,34 @@ public class ClientController {
                 return ResponseEntity.status(404).body("Psychologist not found");
             }
 
-            // ✅ Если у клиента уже есть психолог - заменяем
             Psychologist previousPsychologist = client.getPsychologist();
             client.setPsychologist(psychologist);
             clientRepository.save(client);
 
+            ChatDialog dialog = chatDialogRepository
+                    .findByClientIdAndPsychologistIdAndActiveTrue(clientId, psychologistId)
+                    .orElseGet(() -> {
+                        ChatDialog d = new ChatDialog();
+                        d.setClient(client);
+                        d.setPsychologist(psychologist);
+                        d.setActive(true);
+                        return d;
+                    });
+            chatDialogRepository.save(dialog);
+
             Map<String, Object> response = new HashMap<>();
-            
-            if (previousPsychologist != null) {
-                response.put("message", "Психолог успешно заменен");
+
+            if (previousPsychologist != null && !previousPsychologist.getId().equals(psychologistId)) {
+                response.put("message", "Психолог успешно заменен. Диалог в чате создан/обновлен.");
                 response.put("replaced", true);
+            } else if (previousPsychologist != null) {
+                response.put("message", "Этот психолог уже назначен. Диалог в чате активен.");
+                response.put("replaced", false);
             } else {
-                response.put("message", "Вы успешно записались к психологу");
+                response.put("message", "Вы успешно записались к психологу. Диалог в чате создан.");
                 response.put("replaced", false);
             }
-            
+
             Map<String, Object> psychologistData = new HashMap<>();
             psychologistData.put("id", psychologist.getId());
             psychologistData.put("firstName", psychologist.getFirstName());
@@ -198,9 +213,11 @@ public class ClientController {
             psychologistData.put("education", psychologist.getEducation());
             psychologistData.put("photo", psychologist.getPhoto());
             psychologistData.put("rating", psychologist.getRating());
-            
+            psychologistData.put("description", psychologist.getDescription());
+
             response.put("psychologist", psychologistData);
-            
+            response.put("dialogId", dialog.getId());
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             e.printStackTrace();
@@ -223,7 +240,13 @@ public class ClientController {
             client.setPsychologist(null);
             clientRepository.save(client);
 
-            return ResponseEntity.ok("Психолог успешно удален");
+            List<ChatDialog> dialogs = chatDialogRepository.findByClientIdAndActiveTrue(clientId);
+            for (ChatDialog d : dialogs) {
+                d.setActive(false);
+            }
+            chatDialogRepository.saveAll(dialogs);
+
+            return ResponseEntity.ok("Психолог успешно удален. Диалоги в чате деактивированы.");
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(500).body("Error removing psychologist: " + e.getMessage());
